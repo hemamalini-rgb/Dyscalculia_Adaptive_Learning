@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from database.db import Base, engine
+from database import models
 from ml_model.predict import predict_next_level
 
 # Create database tables automatically
