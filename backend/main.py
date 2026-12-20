@@ -4,12 +4,13 @@ from pydantic import BaseModel
 from database.db import Base, engine
 from database import models
 from ml_model.predict import predict_next_level
+from backend.routes import auth
 
 # Create database tables automatically
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Dyscalculia Adaptive Learning API")
-
+app.include_router(auth.router)
 # Allow React frontend to connect
 app.add_middleware(
     CORSMiddleware,
