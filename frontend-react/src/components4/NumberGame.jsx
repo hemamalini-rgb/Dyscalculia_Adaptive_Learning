@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { submitQuizAttempt } from "../api";
 
 const MIRROR_PAIRS = [
   { base: 6, flipped: 9, label: "6 ↔ 9", hint: "Round belly at the BOTTOM is 6. Round head at the TOP is 9!" },
@@ -45,6 +46,7 @@ function NumberGame({ onBack }) {
   const [slowMode, setSlowMode] = useState(false);
 
   const audioCtxRef = useRef(null);
+  const startTimeRef = useRef(Date.now());
 
   const getCtx = () => {
     if (!audioCtxRef.current) {
@@ -135,6 +137,27 @@ function NumberGame({ onBack }) {
     speak(`Close one! ${hintText}`);
     setTimeout(() => setBunnyMood("idle"), 1500);
   };
+// Send attempt to Backend API (POST /quiz/submit)
+  const recordAttemptToBackend = async (questionType, isCorrect) => {
+    const elapsedSec = Math.max(
+      0.5,
+      Number(((Date.now() - startTimeRef.current) / 1000).toFixed(2))
+    );
+    startTimeRef.current = Date.now(); // Reset timer for next question
+
+    try {
+      const result = await submitQuizAttempt({
+        student_id: 1, // Later we'll pass logged-in student's real ID
+        question_type: questionType,
+        difficulty_level: 1,
+        is_correct: isCorrect,
+        response_time_sec: elapsedSec,
+      });
+      console.log("Saved to backend:", result);
+    } catch (err) {
+      console.error("Failed to save attempt:", err);
+    }
+  };
 
   // --- Mirror Flip ---
   const pair = MIRROR_PAIRS[pairIdx];
@@ -151,6 +174,7 @@ function NumberGame({ onBack }) {
   const checkMirror = (guess) => {
     setAttempts((a) => a + 1);
     if (guess === activeNum) {
+      recordAttemptToBackend("number_sense", true);
       setScore((s) => s + 1);
       setStreak((st) => st + 1);
       setShowHint(false);
@@ -161,6 +185,7 @@ function NumberGame({ onBack }) {
         setFlipAngle(Math.random() < 0.5 ? 0 : 180);
       }, 1700);
     } else {
+      recordAttemptToBackend("number_sense", false);
       setShowHint(true);
       setMsg(`Oopsie! ${pair.hint}`);
       encourageWrong(pair.hint, pair.label);
@@ -186,12 +211,14 @@ function NumberGame({ onBack }) {
   const guessMystery = (num) => {
     setAttempts((a) => a + 1);
     if (num === mysteryNum) {
+      recordAttemptToBackend("number_sense", true);
       setScore((s) => s + 1);
       setStreak((st) => st + 1);
       setMysteryRevealed(true);
       setMsg(`🎁 Yay! It was ${mysteryNum}! Pip got a treat!`);
       rewardBunny(`Yay! It was Number ${mysteryNum}!`, `${mysteryNum}`);
     } else {
+      recordAttemptToBackend("number_sense", false);
       setMsg("Good try! Tap 'Play Magic Beats' (or Slow Mode) to count again!");
       encourageWrong("Tap Play Magic Beats and count again.", `Count ${mysteryNum}`);
     }
