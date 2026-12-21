@@ -52,3 +52,12 @@ export async function getSupportAlerts() {
   const res = await fetch(`${BASE_URL}/teacher/alerts`);
   return res.json();
 }
+// 5. ML Adaptive Level Prediction API (LIVE in backend)
+export async function predictNextLevel(studentData) {
+  const res = await fetch(`${BASE_URL}/predict-level`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(studentData),
+  });
+  return res.json();
+}

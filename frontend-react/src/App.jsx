@@ -5,6 +5,7 @@ import { Volume2, RotateCcw, Home } from 'lucide-react'
 import BalanceGame from './BalanceGame'
 import CoachBuddy from './CoachBuddy'
 import GameHub from './components/games/GameHub'
+import { predictNextLevel } from './api'
 import './App.css'
 
 const playTone = (type) => {
@@ -119,7 +120,7 @@ function createRoundStars(targetNum) {
 }
 
 /* ==================== GAME 1: SPACE STARS (RANDOM NUMBER DISCOVERY) ==================== */
-function SpaceGame({ onHome, score, setScore, streak, setStreak }) {
+function SpaceGame({ onHome, onNextWorld, score, setScore, streak, setStreak }) {
   const [order, setOrder] = useState(() =>
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].sort(() => Math.random() - 0.5)
   )
@@ -172,7 +173,8 @@ function SpaceGame({ onHome, score, setScore, streak, setStreak }) {
       setHits(nextHits)
       setScore((s) => s + earnedXP)
       setStreak(nextStreak)
-      setAvgTime((prev) => Number(((prev * (nextHits - 1) + elapsed) / nextHits).toFixed(1)))
+      const nextAvg = Number(((avgTime * (nextHits - 1) + elapsed) / nextHits).toFixed(1))
+      setAvgTime(nextAvg)
       setRoundStart(Date.now())
 
       setAstroMood('happy')
@@ -186,21 +188,36 @@ function SpaceGame({ onHome, score, setScore, streak, setStreak }) {
         playTone('win')
         confetti({ particleCount: 100, spread: 75, origin: { y: 0.6 } })
         setAstroMsg('Galaxy Cleared! Next random number coming!')
+
+        predictNextLevel({
+          accuracy_rate: Number((nextHits / nextAttempts).toFixed(2)),
+          avg_response_time: nextAvg,
+          streak: nextStreak,
+          current_level: 1,
+        })
+          .then((res) => {
+            console.log('🤖 ML Prediction:', res)
+            if (res.show_visual_hints) {
+              setShowDots(true)
+            }
+            if (res.feedback) {
+              setAstroMsg(res.feedback)
+            }
+          })
+          .catch((err) => console.error('API Error:', err))
+
         setTimeout(() => {
           if (stepIdx + 1 < order.length) {
             const nextIdx = stepIdx + 1
             const nextNum = order[nextIdx]
             setStepIdx(nextIdx)
             setStars(createRoundStars(nextNum))
+            setRoundStart(Date.now())
+            setAstroMood('idle')
+            setToast(null)
           } else {
-            const newOrder = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].sort(() => Math.random() - 0.5)
-            setOrder(newOrder)
-            setStepIdx(0)
-            setStars(createRoundStars(newOrder[0]))
+            onNextWorld()
           }
-          setRoundStart(Date.now())
-          setAstroMood('idle')
-          setToast(null)
         }, 1350)
       } else {
         setTimeout(() => setAstroMood('idle'), 700)
@@ -353,7 +370,7 @@ function SpaceGame({ onHome, score, setScore, streak, setStreak }) {
 }
 
 /* ==================== GAME 2: BUNNY'S CARROT FARM ==================== */
-function FarmGame({ onHome, score, setScore, streak, setStreak }) {
+function FarmGame({ onHome, onNextWorld, score, setScore, streak, setStreak }) {
   const [round, setRound] = useState(1)
   const [a, setA] = useState(2)
   const [b, setB] = useState(3)
@@ -363,11 +380,15 @@ function FarmGame({ onHome, score, setScore, streak, setStreak }) {
   const targetSum = a + b
 
   const newRound = (nextR = round + 1) => {
+    if (nextR > 10) {
+      onNextWorld()
+      return
+    }
     const n1 = Math.floor(Math.random() * 4) + 1
     const n2 = Math.floor(Math.random() * 4) + 1
     setA(n1)
     setB(n2)
-    setRound(nextR > 10 ? 1 : nextR)
+    setRound(nextR)
   }
 
   useEffect(() => {
@@ -467,7 +488,7 @@ function FarmGame({ onHome, score, setScore, streak, setStreak }) {
 }
 
 /* ==================== GAME 3: NUMBER TRAIN EXPRESS ==================== */
-function TrainGame({ onHome, score, setScore, streak, setStreak }) {
+function TrainGame({ onHome, onNextWorld, score, setScore, streak, setStreak }) {
   const [round, setRound] = useState(1)
   const [step, setStep] = useState(2)
   const [start, setStart] = useState(2)
@@ -492,6 +513,10 @@ function TrainGame({ onHome, score, setScore, streak, setStreak }) {
   }, [answer])
 
   const nextTrain = () => {
+    if (round >= 10) {
+      onNextWorld()
+      return
+    }
     const newStep = Math.random() > 0.5 ? 2 : 1
     const newStart = Math.floor(Math.random() * 5) + 1
     setStep(newStep)
@@ -501,7 +526,7 @@ function TrainGame({ onHome, score, setScore, streak, setStreak }) {
     setIsDriving(false)
     setBuddyMood('idle')
     setBuddyMsg(`New train! Look at the +${newStep} jump!`)
-    setRound((r) => (r >= 10 ? 1 : r + 1))
+    setRound((r) => r + 1)
   }
 
   useEffect(() => {
@@ -704,16 +729,52 @@ export default function App() {
   const balanceUnlocked = demoUnlockAll || trainDone
 
   if (world === 'space') {
-    return <SpaceGame onHome={() => setWorld('hub')} score={score} setScore={setScore} streak={streak} setStreak={setStreak} />
+    return (
+      <SpaceGame
+        onHome={() => setWorld('hub')}
+        onNextWorld={() => setWorld('farm')}
+        score={score}
+        setScore={setScore}
+        streak={streak}
+        setStreak={setStreak}
+      />
+    )
   }
   if (world === 'farm') {
-    return <FarmGame onHome={() => setWorld('hub')} score={score} setScore={setScore} streak={streak} setStreak={setStreak} />
+    return (
+      <FarmGame
+        onHome={() => setWorld('hub')}
+        onNextWorld={() => setWorld('train')}
+        score={score}
+        setScore={setScore}
+        streak={streak}
+        setStreak={setStreak}
+      />
+    )
   }
   if (world === 'train') {
-    return <TrainGame onHome={() => setWorld('hub')} score={score} setScore={setScore} streak={streak} setStreak={setStreak} />
+    return (
+      <TrainGame
+        onHome={() => setWorld('hub')}
+        onNextWorld={() => setWorld('balance')}
+        score={score}
+        setScore={setScore}
+        streak={streak}
+        setStreak={setStreak}
+      />
+    )
   }
   if (world === 'balance') {
-    return <BalanceGame onHome={() => setWorld('hub')} score={score} setScore={setScore} streak={streak} setStreak={setStreak} />
+    return (
+      <BalanceGame
+        onHome={() => setWorld('hub')}
+        onNextWorld={() => setWorld('coach-hub')}
+        score={score}
+        setScore={setScore}
+        streak={streak}
+        setStreak={setStreak}
+      />
+    )
   }
   if (world === 'coach-hub') {
     return <GameHub targetCount={4} onBackToApp={() => setWorld('hub')} />

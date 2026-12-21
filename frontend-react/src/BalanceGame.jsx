@@ -49,7 +49,7 @@ const BLOCK_STYLES = {
   5: { color: '#facc15', border: '#ca8a04', size: 58 },
 }
 
-export default function BalanceGame({ onHome, score, setScore, streak, setStreak }) {
+export default function BalanceGame({ onHome, onNextWorld, score, setScore, streak, setStreak }) {
   const sceneRef = useRef(null)
   const engineRef = useRef(null)
   const rightBlocksRef = useRef([])
@@ -86,7 +86,6 @@ export default function BalanceGame({ onHome, score, setScore, streak, setStreak
       },
     })
 
-    // Ground & Side walls so blocks don't fly off screen
     const ground = Bodies.rectangle(width / 2, height - 10, width, 24, {
       isStatic: true,
       render: { fillStyle: '#334155' },
@@ -100,17 +99,15 @@ export default function BalanceGame({ onHome, score, setScore, streak, setStreak
       render: { fillStyle: 'transparent' },
     })
 
-    // Seesaw Pivot Triangle (Visual + Static Support)
     const fulcrumX = width / 2
     const fulcrumY = height - 95
     const fulcrumBase = Bodies.polygon(fulcrumX, height - 56, 3, 46, {
       isStatic: true,
       angle: Math.PI / 6,
-      collisionFilter: { mask: 0 }, // Doesn't collide with beam
+      collisionFilter: { mask: 0 },
       render: { fillStyle: '#6366f1', strokeStyle: '#4338ca', lineWidth: 4 },
     })
 
-    // Seesaw Beam
     const beam = Bodies.rectangle(fulcrumX, fulcrumY, 640, 22, {
       friction: 0.9,
       frictionStatic: 1,
@@ -124,7 +121,6 @@ export default function BalanceGame({ onHome, score, setScore, streak, setStreak
     })
     beamRef.current = beam
 
-    // Pin Constraint (Pivot in the exact center)
     const pivot = Constraint.create({
       pointA: { x: fulcrumX, y: fulcrumY },
       bodyB: beam,
@@ -136,7 +132,6 @@ export default function BalanceGame({ onHome, score, setScore, streak, setStreak
 
     Composite.add(engine.world, [ground, leftWall, rightWall, fulcrumBase, beam, pivot])
 
-    // Custom Canvas rendering to draw numbers on top of physics blocks
     Events.on(render, 'afterRender', () => {
       const ctx = render.context
       ctx.font = 'bold 20px Fredoka, sans-serif'
@@ -157,7 +152,6 @@ export default function BalanceGame({ onHome, score, setScore, streak, setStreak
       })
     })
 
-    // Track real-time beam tilt angle for Telemetry HUD
     const angleInterval = setInterval(() => {
       if (beamRef.current) {
         const deg = Math.round((beamRef.current.angle * 180) / Math.PI)
@@ -185,7 +179,6 @@ export default function BalanceGame({ onHome, score, setScore, streak, setStreak
     if (!engine) return
     const { Bodies, Composite } = Matter
 
-    // Clear previous blocks
     if (leftBlockRef.current) {
       Composite.remove(engine.world, leftBlockRef.current)
       leftBlockRef.current = null
@@ -193,13 +186,11 @@ export default function BalanceGame({ onHome, score, setScore, streak, setStreak
     rightBlocksRef.current.forEach((b) => Composite.remove(engine.world, b))
     rightBlocksRef.current = []
 
-    // Reset beam flat
     if (beamRef.current) {
       Matter.Body.setAngle(beamRef.current, 0)
       Matter.Body.setAngularVelocity(beamRef.current, 0)
     }
 
-    // Create heavy Target Block on left pan
     const size = Math.min(82, 50 + targetWeight * 3)
     const targetBlock = Bodies.rectangle(230, 140, size, size, {
       density: targetWeight * 0.004,
@@ -223,7 +214,10 @@ export default function BalanceGame({ onHome, score, setScore, streak, setStreak
 
   // Check if Balanced whenever rightTotal changes
   useEffect(() => {
-    if (rightTotal === 0) return
+    if (rightTotal === 0) {
+      setStatusMsg(`Make the right side equal ${targetWeight}!`)
+      return
+    }
 
     if (rightTotal === targetWeight) {
       setIsBalanced(true)
@@ -235,19 +229,22 @@ export default function BalanceGame({ onHome, score, setScore, streak, setStreak
       speak(`Perfect balance! ${targetWeight} equals ${rightTotal}!`)
 
       setTimeout(() => {
+        if (round >= 10) {
+          if (onNextWorld) onNextWorld()
+          return
+        }
         const nextTarget = [3, 4, 6, 7, 8, 9, 10][Math.floor(Math.random() * 7)]
         setTargetWeight(nextTarget)
-        setRound((r) => (r >= 10 ? 1 : r + 1))
+        setRound((r) => r + 1)
       }, 2200)
     } else if (rightTotal > targetWeight) {
       setStreak(0)
-      setStatusMsg(`⚠️ Too heavy! (${rightTotal} > ${targetWeight}). Press Reset to try again.`)
+      setStatusMsg(`⚠️ Too heavy! (${rightTotal} > ${targetWeight}). Press Clear to try again.`)
     } else {
       setStatusMsg(`Keep going! You need ${targetWeight - rightTotal} more to balance.`)
     }
-  }, [rightTotal, targetWeight, setScore, setStreak])
+  }, [rightTotal, targetWeight, round, onNextWorld, setScore, setStreak])
 
-  // Drop Physics Block on Right Side
   const dropBlock = (val) => {
     if (isBalanced) return
     const engine = engineRef.current
@@ -255,7 +252,6 @@ export default function BalanceGame({ onHome, score, setScore, streak, setStreak
     const { Bodies, Composite } = Matter
     const style = BLOCK_STYLES[val]
 
-    // Slight random X offset so blocks stack realistically
     const randomX = 650 + (Math.random() * 44 - 22)
     const block = Bodies.rectangle(randomX, 90, style.size, style.size, {
       density: val * 0.004,
@@ -309,7 +305,6 @@ export default function BalanceGame({ onHome, score, setScore, streak, setStreak
         </div>
       </header>
 
-      {/* Physics Telemetry HUD (Great for Panel Review!) */}
       <div className="telemetry-bar">
         <div className="tele-pill">Left Mass: <strong>{targetWeight} kg</strong></div>
         <div className={`tele-pill ${isBalanced ? 'tele-good' : rightTotal > targetWeight ? 'tele-warn' : ''}`}>
@@ -318,7 +313,6 @@ export default function BalanceGame({ onHome, score, setScore, streak, setStreak
         <div className="tele-pill">Beam Tilt: <strong>{beamAngle}°</strong></div>
       </div>
 
-      {/* Instruction Pill */}
       <div className={`instruction-pill ${isBalanced ? 'balanced-pill' : ''}`}>
         <span>{statusMsg}</span>
         <button className="speak-mini" onClick={() => speak(statusMsg)}>
@@ -326,10 +320,8 @@ export default function BalanceGame({ onHome, score, setScore, streak, setStreak
         </button>
       </div>
 
-      {/* Matter.js Real-Time Physics Canvas */}
       <div className="physics-stage" ref={sceneRef} />
 
-      {/* Block Dropper Controls */}
       <div className="block-dropper-shelf">
         <span className="dropper-label">Drop Weight Block:</span>
         {[1, 2, 5].map((val) => (
