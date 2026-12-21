@@ -35,26 +35,40 @@ def verify_password(password: str, stored_hash: str) -> bool:
 
 class RegisterRequest(BaseModel):
     name: str
-    email: str
     password: str
     role: str = "student"  # "student" or "teacher"
+    email: str | None = None
     grade: str | None = None
+    age: int | None = None
+    register_no: str | None = None
 
 
 class LoginRequest(BaseModel):
-    email: str
+    identifier: str  # Teacher email OR Student register_no
     password: str
+    role: str = "student"
 
 
 @router.post("/register")
 def register_user(data: RegisterRequest, db: Session = Depends(get_db)):
-    existing = db.query(User).filter(User.email == data.email).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="Email already registered")
+    if data.role == "teacher":
+        if not data.email:
+            raise HTTPException(status_code=400, detail="Email is required for teachers")
+        existing = db.query(User).filter(User.email == data.email).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="Email already registered")
+    else:
+        if not data.register_no:
+            raise HTTPException(status_code=400, detail="Register No is required for students")
+        existing = db.query(User).filter(User.register_no == data.register_no).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="Register No already registered")
 
     new_user = User(
         name=data.name,
-        email=data.email,
+        email=data.email if data.role == "teacher" else None,
+        register_no=data.register_no if data.role == "student" else None,
+        age=data.age if data.role == "student" else None,
         password_hash=hash_password(data.password),
         role=data.role,
         grade=data.grade,
@@ -69,6 +83,8 @@ def register_user(data: RegisterRequest, db: Session = Depends(get_db)):
             "id": new_user.id,
             "name": new_user.name,
             "email": new_user.email,
+            "register_no": new_user.register_no,
+            "age": new_user.age,
             "role": new_user.role,
             "grade": new_user.grade,
         },
@@ -77,9 +93,13 @@ def register_user(data: RegisterRequest, db: Session = Depends(get_db)):
 
 @router.post("/login")
 def login_user(data: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == data.email).first()
+    if data.role == "teacher":
+        user = db.query(User).filter(User.email == data.identifier, User.role == "teacher").first()
+    else:
+        user = db.query(User).filter(User.register_no == data.identifier, User.role == "student").first()
+
     if not user or not verify_password(data.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Invalid email or password")
+        raise HTTPException(status_code=401, detail="Invalid login details")
 
     return {
         "message": "Login successful",
@@ -87,6 +107,8 @@ def login_user(data: LoginRequest, db: Session = Depends(get_db)):
             "id": user.id,
             "name": user.name,
             "email": user.email,
+            "register_no": user.register_no,
+            "age": user.age,
             "role": user.role,
             "grade": user.grade,
         },
