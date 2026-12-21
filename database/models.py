@@ -8,7 +8,9 @@ class User(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, nullable=False)
-    email = Column(String, unique=True, index=True, nullable=False)
+    email = Column(String, unique=True, index=True, nullable=True)       # Teacher-ku mandatory
+    register_no = Column(String, unique=True, index=True, nullable=True) # Student-ku mandatory
+    age = Column(Integer, nullable=True)                                 # Student-ku
     password_hash = Column(String, nullable=False)
     role = Column(String, default="student")  # "student" or "teacher"
     grade = Column(String, nullable=True)     # Example: "Grade 5"
