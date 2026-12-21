@@ -2,13 +2,17 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from database.db import Base, engine
+from database import models
 from ml_model.predict import predict_next_level
-
+from backend.routes import auth, quiz, questions, teacher
 # Create database tables automatically
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Dyscalculia Adaptive Learning API")
-
+app.include_router(auth.router)
+app.include_router(quiz.router)
+app.include_router(questions.router)
+app.include_router(teacher.router)
 # Allow React frontend to connect
 app.add_middleware(
     CORSMiddleware,
