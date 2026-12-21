@@ -5,7 +5,12 @@ import { Volume2, RotateCcw, Home } from 'lucide-react'
 import BalanceGame from './BalanceGame'
 import CoachBuddy from './CoachBuddy'
 import GameHub from './components/games/GameHub'
+<<<<<<< HEAD
 import { predictNextLevel } from './api'
+=======
+import Login from './components/games/Login'
+import TeacherDashboard from './components/games/TeacherDashboard'
+>>>>>>> 17da5fb43ea5a77a5e15bed3975fc347496fcc8b
 import './App.css'
 
 const playTone = (type) => {
@@ -716,11 +721,35 @@ function TrainGame({ onHome, onNextWorld, score, setScore, streak, setStreak }) 
 
 /* ==================== MAIN APP HUB (ADAPTIVE PROGRESSION) ==================== */
 export default function App() {
+  const [user, setUser] = useState(() => {
+    const saved = localStorage.getItem('user')
+    return saved ? JSON.parse(saved) : null
+  })
   const [world, setWorld] = useState('hub')
   const [score, setScore] = useState(0)
   const [streak, setStreak] = useState(0)
   const [demoUnlockAll, setDemoUnlockAll] = useState(false)
 
+  const handleLogout = () => {
+    localStorage.removeItem('user')
+    setUser(null)
+    setWorld('hub')
+  }
+
+  // 1. Not logged in? Show Login page
+  if (!user) {
+    return <Login onLoginSuccess={(data) => setUser(data)} />
+  }
+
+  // Check role safely (handles uppercase, spaces, or nested response)
+  const role = (user?.role || user?.user?.role || '').toLowerCase().trim()
+
+  // 2. Teacher logged in? Show Teacher Dashboard
+  if (role === 'teacher') {
+    return <TeacherDashboard user={user} onLogout={handleLogout} />
+  }
+
+  // 3. Student logged in? Show MathMagic Worlds
   const spaceDone = score >= 30
   const farmUnlocked = demoUnlockAll || spaceDone
   const farmDone = score >= 75
@@ -787,8 +816,24 @@ export default function App() {
       <span className="hub-sticker" style={{ bottom: '18%', left: '6%', animationDelay: '2s' }}>🌈</span>
       <span className="hub-sticker" style={{ bottom: '24%', right: '10%', animationDelay: '0.5s' }}>⭐</span>
 
-      <div className="hud-pill" style={{ position: 'absolute', top: 24, right: 28, fontSize: '1.1rem', zIndex: 20 }}>
-        ⭐ {score} XP &nbsp;|&nbsp; 🔥 {streak}
+      <div style={{ position: 'absolute', top: 24, right: 28, display: 'flex', gap: 10, alignItems: 'center', zIndex: 20 }}>
+        <div className="hud-pill" style={{ fontSize: '1.1rem' }}>
+          👋 {user?.name || user?.user?.name || 'Student'} &nbsp;|&nbsp; ⭐ {score} XP &nbsp;|&nbsp; 🔥 {streak}
+        </div>
+        <button
+          onClick={handleLogout}
+          style={{
+            padding: '8px 14px',
+            borderRadius: 12,
+            border: 'none',
+            background: '#ef4444',
+            color: '#fff',
+            fontWeight: 'bold',
+            cursor: 'pointer',
+          }}
+        >
+          Logout
+        </button>
       </div>
 
       <h1 className="hub-title">🚀 MathMagic Worlds</h1>
