@@ -5,12 +5,9 @@ import { Volume2, RotateCcw, Home } from 'lucide-react'
 import BalanceGame from './BalanceGame'
 import CoachBuddy from './CoachBuddy'
 import GameHub from './components/games/GameHub'
-<<<<<<< HEAD
 import { predictNextLevel } from './api'
-=======
 import Login from './components/games/Login'
 import TeacherDashboard from './components/games/TeacherDashboard'
->>>>>>> 17da5fb43ea5a77a5e15bed3975fc347496fcc8b
 import './App.css'
 
 const playTone = (type) => {

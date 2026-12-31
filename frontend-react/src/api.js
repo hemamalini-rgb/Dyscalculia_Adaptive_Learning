@@ -8,7 +8,6 @@ async function handleResponse(res) {
   }
   return data;
 }
-
 // 1. Auth APIs
 export async function signupUser(userData) {
   const res = await fetch(`${BASE_URL}/auth/register`, {
@@ -58,8 +57,7 @@ export async function getAllStudents() {
 }
 
 export async function getSupportAlerts() {
-  const res = await fetch(`${BASE_URL}/teacher/alerts`);
-<<<<<<< HEAD
+  const res = await fetch(`${BASE_URL}/teacher/alerts`)
   return res.json();
 }
 // 5. ML Adaptive Level Prediction API (LIVE in backend)
@@ -70,7 +68,5 @@ export async function predictNextLevel(studentData) {
     body: JSON.stringify(studentData),
   });
   return res.json();
-=======
   return handleResponse(res);
->>>>>>> 17da5fb43ea5a77a5e15bed3975fc347496fcc8b
 }
